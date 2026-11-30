@@ -16,7 +16,7 @@
     exit(1); \
   } } while (0)
 
-__global__ void sgemm_naive(int M, int N, int K, float* a, float* b, float* c, int n, float alpha, float beta){
+__global__ void sgemm_naive(int M, int N, int K, float alpha, float* a, float* b, float beta, float* c){
     int row = blockIdx.x * blockDim.x + threadIdx.x;
     int col = blockIdx.y * blockDim.y + threadIdx.y;
     if (row >= M || col >= N) {return;}
@@ -45,10 +45,13 @@ int main() {
   for (int i = 0; i < K*N; i++) h_B[i] = 2.0f * rand() / (float) RAND_MAX - 1.0f;
 
   // now lets copy to device 
-  float* d_A, *d_B, *d_C_ref;
+  float* d_A, *d_B, *d_C_ref, *d_C;
   CUDA_CHECK(cudaMalloc(&d_A, bytesA));
   CUDA_CHECK(cudaMalloc(&d_B, bytesB));
   CUDA_CHECK(cudaMalloc(&d_C_ref, bytesC));
+
+  // for our sgemm
+  CUDA_CHECK(cudaMalloc(&d_C, bytesC));
 
   CUDA_CHECK(cudaMemcpy(d_A, h_A, bytesA, cudaMemcpyHostToDevice));
   CUDA_CHECK(cudaMemcpy(d_B, h_B, bytesB, cudaMemcpyHostToDevice));
@@ -63,6 +66,14 @@ int main() {
   // perform the matrix multiplication (untimed call)
   cublasSgemm(handle, CUBLAS_OP_N, CUBLAS_OP_N, N, M, K, &alpha, d_B, K, d_A, K, &beta, d_C_ref, N);
 
+  // block and thread size for our kernel
+  dim3 block(32, 32);
+  dim3 grid((M + 31) / 32, (N + 31) / 32);
+  sgemm_naive<<<grid, block>>>(M, N, K, alpha, d_A, d_B, beta, d_C);
+  CUDA_CHECK(cudaGetLastError());
+
+  
+  // time cublas
   cudaEvent_t start, stop;
 
   CUDA_CHECK(cudaEventCreate(&start));
@@ -77,15 +88,27 @@ int main() {
 
   CUDA_CHECK(cudaDeviceSynchronize());
   CUDA_CHECK(cudaGetLastError());
+  
+// time our kernal
+  CUDA_CHECK(cudaEventRecord(start));
+for (int r = 0; r < 10; r++) sgemm_naive<<<grid, block>>>(M, N, K, alpha, d_A, d_B, beta, d_C);
+CUDA_CHECK(cudaEventRecord(stop));
+CUDA_CHECK(cudaEventSynchronize(stop));
 
-  float total_ms;
-  CUDA_CHECK(cudaEventElapsedTime(&total_ms, start, stop));
 
-  float ms = total_ms/10;
+  float total_cublas_ms;
+  float total_naive_ms;
+  CUDA_CHECK(cudaEventElapsedTime(&total_cublas_ms, start, stop));
+CUDA_CHECK(cudaEventElapsedTime(&total_naive_ms, start, stop));
+
+  float cublas_ms = total_cublas_ms/10;
+float naive_ms = total_naive_ms/10;
 
   double flops = 2.0*M*N*K;
 
-printf("time: %.4f ms, GFLOPS: %.1f\n", ms, flops / (ms / 1000) / 1e9);
+printf("CUBLAS: time: %.4f ms, GFLOPS: %.1f\n", cublas_ms, flops / (cublas_ms / 1000) / 1e9);
+printf("NAIVE: time: %.4f ms, GFLOPS: %.1f\n", naive_ms, flops / (naive_ms / 1000) / 1e9);
+
   cublasDestroy(handle);
 
   cudaFree(d_A);
