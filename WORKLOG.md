@@ -11,3 +11,5 @@
 - Why it's limited: This limited since there is virtually almost no math to do and it is capped by memory bandwidth. 
 
 good note: speed limit isn't how fast the GPU can do math. It's how fast memory can deliver data, about 320 GB/s on the T4. That's what "memory-bound" means
+
+## Phase 1: matmul using cuBLAS

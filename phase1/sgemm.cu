@@ -17,7 +17,7 @@
   } } while (0)
 
 int main() {
-  int M = 1024, N = 1024, K = 1024;
+  int M = 4096, N = 4096, K = 4096;
   size_t bytesA = M * K * sizeof(float);
   size_t bytesB = K * N * sizeof(float);
   size_t bytesC = M * N * sizeof(float);
