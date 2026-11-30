@@ -9,6 +9,13 @@
     exit(1); \
   } } while (0)
 
+#define CUBLAS_CHECK(call) do { \
+  cublasStatus_t st = (call); \
+  if (st != CUBLAS_STATUS_SUCCESS) { \
+    printf("cuBLAS error at %s %d: %d\n", __FILE__, __LINE__, st); \
+    exit(1); \
+  } } while (0)
+
 int main() {
   int M = 1024, N = 1024, K = 1024;
   size_t bytesA = M * K * sizeof(float);
@@ -23,10 +30,10 @@ int main() {
   for (int i = 0; i < K*N; i++) h_B[i] = 2.0f * rand() / (float) RAND_MAX - 1.0f;
 
   // now lets copy to device 
-  float* d_A, *d_B, *d_C;
+  float* d_A, *d_B, *d_C_ref;
   CUDA_CHECK(cudaMalloc(&d_A, bytesA));
   CUDA_CHECK(cudaMalloc(&d_B, bytesB));
-  CUDA_CHECK(cudaMalloc(&d_C, bytesC));
+  CUDA_CHECK(cudaMalloc(&d_C_ref, bytesC));
 
   CUDA_CHECK(cudaMemcpy(d_A, h_A, bytesA, cudaMemcpyHostToDevice));
   CUDA_CHECK(cudaMemcpy(d_B, h_B, bytesB, cudaMemcpyHostToDevice));
@@ -63,11 +70,11 @@ int main() {
 
   printf("time: %.4f ms, bandwidth: %.1f GB/s\n", ms, gb / (ms / 1000));
 
-  culabsDestroy(handle);
+  cublabsDestroy(handle);
 
   cudaFree(d_A);
   cudaFree(d_B);
-  cudaFree(d_C);
+  cudaFree(d_C_ref);
 
   return 0;
 }
