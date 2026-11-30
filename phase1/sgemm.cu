@@ -68,7 +68,7 @@ int main() {
 
   float ms = total_ms/10;
 
-  double flops = 2*M*N*K;
+  double flops = 2.0*M*N*K;
 
 printf("time: %.4f ms, GFLOPS: %.1f\n", ms, flops / (ms / 1000) / 1e9);
   cublasDestroy(handle);
