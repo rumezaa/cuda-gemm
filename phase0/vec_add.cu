@@ -43,10 +43,41 @@ int main() {
 
     int threads = 256;
     int blocks = (n + threads - 1) / threads;
+
+   
+    
+    // launch the kernel (this is a warm-up and also best practice)
+    // idle gpus operate on low clock speeds and go to full threshold when new work arrives
+   
     vec_add<<<blocks, threads>>>(d_a, d_b, d_c, n);
     CUDA_CHECK(cudaDeviceSynchronize());
-    // kernals cant wrap
     CUDA_CHECK(cudaGetLastError());
+
+    cudaEvent_t start, stop;
+    CUDA_CHECK(cudaEventCreate(&start));
+    CUDA_CHECK(cudaEventCreate(&stop));
+
+    // launch the kernal (timed) - we do ten rums to smooth out an average
+    CUDA_CHECK(cudaEventRecord(start));
+    for (int r = 0; r < 10; r++) {
+        vec_add<<<blocks, threads>>>(d_a, d_b, d_c, n);
+    }
+    CUDA_CHECK(cudaEventRecord(stop));
+
+    // wait for the kernel to finish
+    CUDA_CHECK(cudaDeviceSynchronize());
+    CUDA_CHECK(cudaGetLastError());
+    
+
+    // compute average compute time for the operation
+    float total_ms;
+    CUDA_CHECK(cudaEventElapsedTime(&total_ms, start, stop));
+    
+    float ms = total_ms/10;
+
+    double gb = 3.0 * bytes / 1e9;
+
+    printf("time: %.4f ms, bandwidth: %.1f GB/s\n", ms, gb / (ms / 1000));  
 
     CUDA_CHECK(cudaMemcpy(h_c, d_c, bytes, cudaMemcpyDeviceToHost));
 
