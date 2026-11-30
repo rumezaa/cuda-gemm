@@ -40,7 +40,7 @@ int main() {
 
   // set up cuBLAS (initialize the library) so it reserves some GPU mem fpr the kernels
   cublasHandle_t handle;
-  CUDA_CHECK(cublasCreate(&handle));
+  CUBLAS_CHECK(cublasCreate(&handle));
 
   // alpha scales result of multiplication, beta decides how much C's prior contents are kept
   float alpha = 1.0f, beta = 0.0f;
@@ -55,7 +55,9 @@ int main() {
 
   CUDA_CHECK(cudaEventRecord(start));
   // perform the matrix multiplication (timed call) - we do ten runs to smooth out an average
-  cublasSgemm(handle, CUBLAS_OP_N, CUBLAS_OP_N, N, M, K, &alpha, d_B, K, d_A, K, &beta, d_C_ref, N);
+  for (int r = 0; r < 10; r++) {
+        cublasSgemm(handle, CUBLAS_OP_N, CUBLAS_OP_N, N, M, K, &alpha, d_B, K, d_A, K, &beta, d_C_ref, N);
+  }
   CUDA_CHECK(cudaEventRecord(stop));
 
   CUDA_CHECK(cudaDeviceSynchronize());
@@ -66,11 +68,10 @@ int main() {
 
   float ms = total_ms/10;
 
-  double gb = 3.0 * bytesC / 1e9;
+  double flops = 2*M*N*K;
 
-  printf("time: %.4f ms, bandwidth: %.1f GB/s\n", ms, gb / (ms / 1000));
-
-  cublabsDestroy(handle);
+printf("time: %.4f ms, GFLOPS: %.1f\n", ms, flops / (ms / 1000) / 1e9);
+  cublasDestroy(handle);
 
   cudaFree(d_A);
   cudaFree(d_B);
