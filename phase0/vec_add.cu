@@ -17,7 +17,7 @@ __global__ void vec_add(const float* a, const float* b, float* c, int n) {
 }
 
 int main() {
-    int n = 1000000;
+    int n = 10000000;
     size_t bytes = n * sizeof(float);
 
     // declare the host vectors
