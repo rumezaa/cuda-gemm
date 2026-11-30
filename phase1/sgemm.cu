@@ -1,0 +1,73 @@
+#include <cstdio>
+#include <cstdlib>
+#include <cublas_v2.h>
+
+#define CUDA_CHECK(call) do { \
+  cudaError_t err = (call); \
+  if (err != cudaSuccess) { \
+    printf("CUDA error at %s %d: %s\n", __FILE__, __LINE__, cudaGetErrorString(err)); \
+    exit(1); \
+  } } while (0)
+
+int main() {
+  int M = 1024, N = 1024, K = 1024;
+  size_t bytesA = M * K * sizeof(float);
+  size_t bytesB = K * N * sizeof(float);
+  size_t bytesC = M * N * sizeof(float);
+
+  // matrices in our host, filled using random floats
+  srand(18);
+  float* h_A = new float[M*K];
+  float* h_B = new float[K*N];
+  for (int i = 0; i < M*K; i++) h_A[i] = 2.0f * rand() / (float) RAND_MAX - 1.0f;
+  for (int i = 0; i < K*N; i++) h_B[i] = 2.0f * rand() / (float) RAND_MAX - 1.0f;
+
+  // now lets copy to device 
+  float* d_A, *d_B, *d_C;
+  CUDA_CHECK(cudaMalloc(&d_A, bytesA));
+  CUDA_CHECK(cudaMalloc(&d_B, bytesB));
+  CUDA_CHECK(cudaMalloc(&d_C, bytesC));
+
+  CUDA_CHECK(cudaMemcpy(d_A, h_A, bytesA, cudaMemcpyHostToDevice));
+  CUDA_CHECK(cudaMemcpy(d_B, h_B, bytesB, cudaMemcpyHostToDevice));
+
+  // set up cuBLAS (initialize the library) so it reserves some GPU mem fpr the kernels
+  cublasHandle_t handle;
+  CUDA_CHECK(cublasCreate(&handle));
+
+  // alpha scales result of multiplication, beta decides how much C's prior contents are kept
+  float alpha = 1.0f, beta = 0.0f;
+
+  // perform the matrix multiplication (untimed call)
+  cublasSgemm(handle, CUBLAS_OP_N, CUBLAS_OP_N, N, M, K, &alpha, d_B, K, d_A, K, &beta, d_C_ref, N);
+
+  cudaEvent_t start, stop;
+
+  CUDA_CHECK(cudaEventCreate(&start));
+  CUDA_CHECK(cudaEventCreate(&stop));
+
+  CUDA_CHECK(cudaEventRecord(start));
+  // perform the matrix multiplication (timed call) - we do ten runs to smooth out an average
+  cublasSgemm(handle, CUBLAS_OP_N, CUBLAS_OP_N, N, M, K, &alpha, d_B, K, d_A, K, &beta, d_C_ref, N);
+  CUDA_CHECK(cudaEventRecord(stop));
+
+  CUDA_CHECK(cudaDeviceSynchronize());
+  CUDA_CHECK(cudaGetLastError());
+
+  float total_ms;
+  CUDA_CHECK(cudaEventElapsedTime(&total_ms, start, stop));
+
+  float ms = total_ms/10;
+
+  double gb = 3.0 * bytesC / 1e9;
+
+  printf("time: %.4f ms, bandwidth: %.1f GB/s\n", ms, gb / (ms / 1000));
+
+  culabsDestroy(handle);
+
+  cudaFree(d_A);
+  cudaFree(d_B);
+  cudaFree(d_C);
+
+  return 0;
+}
