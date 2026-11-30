@@ -88,6 +88,9 @@ int main() {
 
   CUDA_CHECK(cudaDeviceSynchronize());
   CUDA_CHECK(cudaGetLastError());
+  float total_cublas_ms;
+  CUDA_CHECK(cudaEventElapsedTime(&total_cublas_ms, start, stop));
+
   
 // time our kernal
   CUDA_CHECK(cudaEventRecord(start));
@@ -96,9 +99,7 @@ CUDA_CHECK(cudaEventRecord(stop));
 CUDA_CHECK(cudaEventSynchronize(stop));
 
 
-  float total_cublas_ms;
   float total_naive_ms;
-  CUDA_CHECK(cudaEventElapsedTime(&total_cublas_ms, start, stop));
 CUDA_CHECK(cudaEventElapsedTime(&total_naive_ms, start, stop));
 
   float cublas_ms = total_cublas_ms/10;
