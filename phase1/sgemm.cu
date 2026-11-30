@@ -16,6 +16,21 @@
     exit(1); \
   } } while (0)
 
+__global__ void sgemm_naive(int M, int N, int K, float* a, float* b, float* c, int n, float alpha, float beta){
+    int row = blockIdx.x * blockDim.x + threadIdx.x;
+    int col = blockIdx.y * blockDim.y + threadIdx.y;
+    if (row >= M || col >= N) {return;}
+
+    float sum = 0.0f;
+    for (int k = 0; k < K; k++) {
+        sum += a[row*K+k] * b[k*N+col];
+    }
+
+    c[row*N+col] = alpha * sum + beta * c[row*N+col];
+
+    
+}
+
 int main() {
   int M = 4096, N = 4096, K = 4096;
   size_t bytesA = M * K * sizeof(float);

@@ -13,3 +13,5 @@
 good note: speed limit isn't how fast the GPU can do math. It's how fast memory can deliver data, about 320 GB/s on the T4. That's what "memory-bound" means
 
 ## Phase 1: matmul using cuBLAS
+- 4096: 35.0 ms, 3926 GFLOPS (~49% of peak) <- the 100% mark for my kernels
+
